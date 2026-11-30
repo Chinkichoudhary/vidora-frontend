@@ -182,6 +182,7 @@ const toPayload = (s: EScene) => {
   out.character = s.character || null;
   out.char_pos = s.char_pos || "bottom-right";
   out.char_size = s.char_size || 18;
+  out.style = s.style || "classic";
   return out;
 };
 
@@ -351,7 +352,7 @@ const SlidePreview: React.FC<{ scene: EScene; api?: string }> = ({ scene: s, api
       body = null;
   }
   return (
-    <div className="ve-slide">
+    <div className={"ve-slide" + (s.style === "whiteboard" ? " wb" : "")}>
       <span className="ve-slide-badge">{SCHEMA[s.type] ? SCHEMA[s.type].label : s.type}</span>
       {body}
       {s.image_file && api && (
@@ -510,6 +511,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
       audio_seconds: null,
       voice_source: null,
       text_changed: false,
+      style: cur ? cur.style || "classic" : "classic",
       ...def.defaults(),
     };
     update((prev) => {
@@ -672,12 +674,12 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
     }
   };
 
-  // ---- auto-add a stock photo to every slide that has none ----
+  // ---- auto-add a cartoon to every slide that has no picture ----
   const autoPhotos = async () => {
     if (recording || saving) return;
     const auth = { Authorization: "Bearer " + token };
     setVoiceError(null);
-    setVoiceBusy("Finding photos for your slides...");
+    setVoiceBusy("Finding cartoons for your slides...");
     let added = 0;
     try {
       for (const s of scenes) {
@@ -687,7 +689,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
           { headers: auth }
         );
         const d = await r.json();
-        if (!r.ok) throw new Error(d.detail || "Photo search failed");
+        if (!r.ok) throw new Error(d.detail || "Search failed");
         const first = (d.photos || [])[0];
         if (!first) continue;
         const u = await fetch(`${api}/edit/${jobId}/use-photo`, {
@@ -706,9 +708,9 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
         );
         added++;
       }
-      if (added === 0) setVoiceError("No matching photos were found.");
+      if (added === 0) setVoiceError("No matching pictures were found.");
     } catch (e: any) {
-      setVoiceError(e.message || "Photo search failed.");
+      setVoiceError(e.message || "Search failed.");
     } finally {
       setVoiceBusy(null);
     }
@@ -867,7 +869,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
             ▶ Play preview
           </button>
           <button className="nav-btn outline" disabled={recording || saving || !!voiceBusy} onClick={autoPhotos}>
-            ✨ Auto-add photos
+            ✨ Auto-add cartoons
           </button>
           <button className="nav-btn outline" disabled={saving} onClick={handleCancel}>Cancel</button>
           <button
@@ -900,6 +902,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
                   {s.audio_file ? (s.voice_source === "mine" ? "🎙 your voice" : "🔊 AI voice") : "silent"}
                   {s.image_file ? " · 🖼" : ""}
                   {s.character ? " · " + (CHARACTER_EMOJI[s.character] || "") : ""}
+                  {s.style === "whiteboard" ? " · ✏️" : ""}
                 </div>
               </div>
               <div className="ve-item-actions" onClick={(e) => e.stopPropagation()}>
@@ -930,6 +933,27 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
                 <p className="ve-muted ve-note">
                   Simplified preview. The final video uses the full animated design.
                 </p>
+              </div>
+
+              <div className="ve-style-row" style={{ marginBottom: 6 }}>
+                <span className="ve-label" style={{ margin: 0 }}>Look</span>
+                {[["classic", "Classic"], ["whiteboard", "Whiteboard doodle"]].map(([id, label]) => (
+                  <button
+                    key={id}
+                    className={"ve-chip" + ((cur.style || "classic") === id ? " active" : "")}
+                    disabled={recording || saving}
+                    onClick={() => patchScene(cur.uid, { style: id })}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  className="ve-link-btn"
+                  disabled={recording || saving}
+                  onClick={() => update((prev) => prev.map((x) => ({ ...x, style: cur.style || "classic" })))}
+                >
+                  Apply to all slides
+                </button>
               </div>
 
               <h3 className="ve-h3">Slide content · {def.label}</h3>
