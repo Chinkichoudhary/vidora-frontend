@@ -113,3 +113,6 @@
 .ve-slide.wb .ve-sl-big { color: #1d4ed8; }
 .ve-slide.wb .ve-sl-quote { color: #1a1a1a !important; }
 .ve-slide.wb .ve-sl-cta { color: #fff; background: #d62828; }
+
+.ve-slide.wb .ve-wb-doodle { position: absolute; right: 5%; top: 14%; width: 13%; }
+.ve-slide.wb .ve-wb-figure { position: absolute; right: 5%; bottom: 7%; width: 11%; }

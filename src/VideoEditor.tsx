@@ -253,6 +253,70 @@ const blobToWav = async (blob: Blob): Promise<{ wav: Blob; seconds: number }> =>
   return { wav: encodeWav(data, rate), seconds: data.length / rate };
 };
 
+// ---- whiteboard art for the preview (static copy of the renderer's doodles) ----
+const WB_DOODLES: Record<string, string[]> = {
+  arrow: ["M12 80 C20 40 50 20 80 28", "M66 14 L82 28 L64 40"],
+  clock: ["M50 8 A42 42 0 1 1 49.9 8", "M50 50 L50 24", "M50 50 L68 58", "M50 12 L50 18", "M88 50 L82 50", "M50 88 L50 82", "M12 50 L18 50"],
+  chart: ["M14 12 L14 86 L90 86", "M26 86 L26 60 L38 60 L38 86", "M46 86 L46 42 L58 42 L58 86", "M66 86 L66 24 L78 24 L78 86", "M20 50 L45 30 L58 38 L84 14", "M72 14 L84 14 L84 26"],
+  bulb: ["M50 10 C28 10 20 30 28 46 C33 55 36 60 36 68 L64 68 C64 60 67 55 72 46 C80 30 72 10 50 10 Z", "M38 76 L62 76", "M42 84 L58 84", "M44 60 L44 46 L50 40 L56 46 L56 60", "M14 22 L22 28", "M86 22 L78 28", "M6 50 L16 50", "M94 50 L84 50"],
+  check: ["M50 8 A42 42 0 1 1 49.9 8", "M30 52 L44 66 L72 34"],
+  star: ["M50 8 L61 38 L93 38 L67 57 L77 88 L50 69 L23 88 L33 57 L7 38 L39 38 Z"],
+  coin: ["M50 8 A42 42 0 1 1 49.9 8", "M50 20 A30 30 0 1 1 49.9 20", "M58 36 C50 28 38 32 40 42 C42 52 60 50 60 60 C60 70 46 72 40 64", "M50 24 L50 76"],
+  globe: ["M50 8 A42 42 0 1 1 49.9 8", "M50 10 C30 28 30 72 50 90 C70 72 70 28 50 10", "M10 50 L90 50", "M16 30 L84 30", "M16 70 L84 70"],
+  book: ["M10 22 L48 28 L48 84 L10 78 Z", "M90 22 L52 28 L52 84 L90 78 Z", "M18 40 L40 44", "M18 54 L40 58", "M82 40 L60 44", "M82 54 L60 58"],
+};
+
+const WB_FIGURE = [
+  "M60 14 A18 18 0 1 1 59.9 14", "M48 8 Q60 -4 72 8", "M53 28 L53 31", "M67 28 L67 31",
+  "M51 38 Q60 48 69 38", "M60 50 L60 122", "M60 122 L42 190", "M60 122 L78 190",
+  "M42 190 L28 190", "M78 190 L92 190", "M60 70 L88 108", "M60 70 L14 56", "M14 56 L4 50",
+];
+
+const WB_RULES: [RegExp, string][] = [
+  [/money|earn|income|price|cost|pay|cash|profit|financ|rupee|dollar|salary|revenue|sell/i, "coin"],
+  [/time|year|history|day|hour|schedule|when|age|decade|century/i, "clock"],
+  [/data|stat|growth|percent|number|chart|analytic|rate|increase|result|metric/i, "chart"],
+  [/idea|learn|think|know|brain|creativ|tip|concept|smart|intelligen/i, "bulb"],
+  [/correct|done|step|goal|success|complet|solve|achiev|rule|check/i, "check"],
+  [/best|top|win|quality|award|star|popular|famous|rating/i, "star"],
+  [/world|global|language|internet|web|online|communit|social|network|country/i, "globe"],
+  [/read|book|study|school|lesson|course|defin|term|student|teach|guide/i, "book"],
+];
+
+const wbPick = (s: EScene): string => {
+  const text = [s.topic, s.term, s.heading, s.explanation, s.description, s.quote, s.summary, s.label]
+    .concat(lines(s.points), lines(s.steps), lines(s.leftPoints), lines(s.rightPoints))
+    .filter(Boolean)
+    .join(" ");
+  for (const [re, name] of WB_RULES) {
+    if (re.test(text)) return name;
+  }
+  return "bulb";
+};
+
+// space (in % of the slide) taken by a picture / character on each side,
+// so the preview text keeps clear of it the same way the final video does
+const reservedPct = (s: EScene): { l: number; r: number } => {
+  let l = 0;
+  let r = 0;
+  const add = (pos: string, size: number) => {
+    const pct = size + 8;
+    if (pos === "left" || pos === "bottom-left") l = Math.max(l, pct);
+    else r = Math.max(r, pct);
+  };
+  if (s.image_file) add(s.image_pos || "top-right", s.image_size || 26);
+  if (s.character) add(s.char_pos || "bottom-right", s.char_size || 18);
+  return { l, r };
+};
+
+const previewPad = (s: EScene): React.CSSProperties => {
+  const { l, r } = reservedPct(s);
+  const out: React.CSSProperties = {};
+  if (l) out.paddingLeft = `calc(32px + ${l}%)`;
+  if (r) out.paddingRight = `calc(32px + ${r}%)`;
+  return out;
+};
+
 // ---- simplified slide preview ----
 const SlidePreview: React.FC<{ scene: EScene; api?: string }> = ({ scene: s, api }) => {
   let body: React.ReactNode = null;
@@ -351,8 +415,11 @@ const SlidePreview: React.FC<{ scene: EScene; api?: string }> = ({ scene: s, api
     default:
       body = null;
   }
+
+  const showWbArt = s.style === "whiteboard" && reservedPct(s).r === 0;
+
   return (
-    <div className={"ve-slide" + (s.style === "whiteboard" ? " wb" : "")}>
+    <div className={"ve-slide" + (s.style === "whiteboard" ? " wb" : "")} style={previewPad(s)}>
       <span className="ve-slide-badge">{SCHEMA[s.type] ? SCHEMA[s.type].label : s.type}</span>
       {body}
       {s.image_file && api && (
@@ -367,6 +434,24 @@ const SlidePreview: React.FC<{ scene: EScene; api?: string }> = ({ scene: s, api
         <span className={"ve-ov-char ve-pos-" + (s.char_pos || "bottom-right")}>
           {CHARACTER_EMOJI[s.character] || ""}
         </span>
+      )}
+      {showWbArt && (
+        <>
+          <svg viewBox="0 0 100 100" className="ve-wb-doodle">
+            <g fill="none" stroke="#1a1a1a" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+              {(WB_DOODLES[wbPick(s)] || []).map((d, i) => (
+                <path key={i} d={d} />
+              ))}
+            </g>
+          </svg>
+          <svg viewBox="0 0 120 200" className="ve-wb-figure">
+            <g fill="none" stroke="#1a1a1a" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
+              {WB_FIGURE.map((d, i) => (
+                <path key={i} d={d} />
+              ))}
+            </g>
+          </svg>
+        </>
       )}
     </div>
   );
