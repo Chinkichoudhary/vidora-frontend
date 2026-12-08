@@ -159,6 +159,12 @@ const toEditorScene = (raw: any): EScene => {
     voice_source: audioFile ? (audioFile.includes("_voice_") ? "mine" : "ai") : null,
     text_changed: false,
     duration_frames: Number(raw.duration_frames) || 150,
+    caption:
+      raw.caption !== undefined && raw.caption !== null
+        ? String(raw.caption)
+        : String(raw.narration || ""),
+    show_caption: raw.show_caption === true,
+  
   };
 };
 
@@ -183,6 +189,8 @@ const toPayload = (s: EScene) => {
   out.char_pos = s.char_pos || "bottom-right";
   out.char_size = s.char_size || 18;
   out.style = s.style || "classic";
+  out.show_caption = s.show_caption === true;
+  out.caption = s.caption || "";
   return out;
 };
 
@@ -435,6 +443,9 @@ const SlidePreview: React.FC<{ scene: EScene; api?: string }> = ({ scene: s, api
           {CHARACTER_EMOJI[s.character] || ""}
         </span>
       )}
+      {s.show_caption === true && (s.caption || "").trim() && (
+        <div className="ve-cap">{String(s.caption).split(/\s+/).slice(0, 9).join(" ")}</div>
+      )}
       {showWbArt && (
         <>
           <svg viewBox="0 0 100 100" className="ve-wb-doodle">
@@ -655,6 +666,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
                 audio_seconds: data.audio_seconds,
                 voice_source: "mine",
                 text_changed: false,
+                caption: s.voice_source === "ai" ? "" : s.caption,
                 duration_frames: Math.max(s.duration_frames, needed),
               }
             : s
@@ -747,6 +759,7 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
                 audio_seconds: data.audio_seconds,
                 voice_source: "ai",
                 text_changed: false,
+                caption: data.narration || s.caption,
                 duration_frames: Math.max(s.duration_frames, data.duration_frames),
               }
             : s
@@ -1078,7 +1091,44 @@ const VideoEditor: React.FC<VideoEditorProps> = ({ api, token, jobId, onCancel, 
               {cur.audio_seconds ? (
                 <p className="ve-muted">This slide can't be shorter than its voice ({Math.ceil(cur.audio_seconds + 1)}s).</p>
               ) : null}
-
+                            <h3 className="ve-h3">Captions</h3>
+              <div className="ve-style-row" style={{ marginBottom: 10 }}>
+                <label className="ve-check">
+                  <input
+                    type="checkbox"
+                    checked={cur.show_caption === true}
+                    disabled={recording || saving}
+                    onChange={(e) => patchScene(cur.uid, { show_caption: e.target.checked })}
+                  />
+                  Show captions on this slide
+                </label>
+                <button
+                  className="ve-link-btn"
+                  disabled={recording || saving}
+                  onClick={() =>
+                    update((prev) => prev.map((x) => ({ ...x, show_caption: cur.show_caption === true })))
+                  }
+                >
+                  Apply to all slides
+                </button>
+              </div>
+              <textarea
+                className="ve-input ve-area"
+                rows={4}
+                placeholder="Type what is said in this slide..."
+                value={cur.caption || ""}
+                disabled={recording || saving}
+                onChange={(e) => patchScene(cur.uid, { caption: e.target.value })}
+              />
+              {cur.show_caption === true && !(cur.caption || "").trim() && (
+                <div className="ve-warn" style={{ marginTop: 8 }}>
+                  Captions are on, but this slide has no caption text, so nothing will show.
+                </div>
+              )}
+              <p className="ve-muted">
+                Captions appear in short groups of words while the voice speaks. They are spread evenly over the
+                voice, so they can drift slightly from the exact words.
+              </p>
               <h3 className="ve-h3">Voice for this slide</h3>
               <div className="ve-voice">
                 {cur.audio_file ? (

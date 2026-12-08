@@ -116,3 +116,8 @@
 
 .ve-slide.wb .ve-wb-doodle { position: absolute; right: 5%; top: 14%; width: 13%; }
 .ve-slide.wb .ve-wb-figure { position: absolute; right: 5%; bottom: 7%; width: 11%; }
+
+
+.ve-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; cursor: pointer; }
+.ve-check input { accent-color: #6366f1; }
+.ve-cap { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); background: rgba(0,0,0,0.78); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 8px; max-width: 80%; text-align: center; }
