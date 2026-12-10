@@ -6,9 +6,10 @@ import React, {
 } from "react";
 import "./App.css";
 import VideoEditor from "./VideoEditor";
+import LegalPage from "./LegalPages";
 
 type Tab = "text" | "pdf";
-type Screen = "home" | "login" | "signup" | "dashboard" | "pricing" | "article" | "editor";
+type Screen = "home" | "login" | "signup" | "dashboard" | "pricing" | "article" | "editor" | "privacy" | "terms";
 
 type ProgressStep = {
   id: string;
@@ -231,6 +232,12 @@ function App() {
     return () => clearTimeout(t);
   }, [resendCooldown]);
 
+  // open the legal pages from a link like /#privacy
+  useEffect(() => {
+    const h = window.location.hash.replace("#", "");
+    if (h === "privacy" || h === "terms") setScreen(h);
+  }, []);
+
   const saveAuth = (tok: string, usr: User) => {
     setToken(tok);
     setUser(usr);
@@ -251,6 +258,12 @@ function App() {
   const requireLogin = () => {
     setAuthNotice("Please sign up or log in to generate your video.");
     setScreen("signup");
+  };
+
+  const openLegal = (kind: "privacy" | "terms") => {
+    window.location.hash = kind;
+    setScreen(kind);
+    window.scrollTo(0, 0);
   };
 
   const scrollToSection = (id: string) => {
@@ -469,7 +482,6 @@ function App() {
     setSubscribeLoading(planKey);
     setSubscribeError(null);
     try {
-      console.log("Token:", token);
       const res = await fetch(API + "/billing/create-subscription", {
         method: "POST",
         headers: {
@@ -541,9 +553,8 @@ function App() {
   };
 
   const isReady =
-    activeTab === "text"
-      ? (console.log("Text length:", textInput.length), textInput.trim().length > 20)
-      : (console.log("Selected file:", selectedFile), selectedFile !== null);
+    activeTab === "text" ? textInput.trim().length > 20 : selectedFile !== null;
+
   const delay = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -955,6 +966,22 @@ function App() {
     );
   };
 
+  if (screen === "privacy" || screen === "terms") {
+    return (
+      <div className="app">
+        <Navbar />
+        <LegalPage
+          kind={screen}
+          onBack={() => {
+            window.history.replaceState(null, "", window.location.pathname);
+            setScreen("home");
+          }}
+        />
+        <footer className="footer">2026 Vidora - Learn Visually</footer>
+      </div>
+    );
+  }
+
   if (screen === "article" && selectedArticle) {
     return (
       <div className="app">
@@ -1236,6 +1263,12 @@ function App() {
                 >
                   {signupLoading ? "Sending code..." : "Send Verification Code"}
                 </button>
+
+                <p className="auth-legal">
+                  By creating an account you agree to our{" "}
+                  <span className="auth-link" onClick={() => openLegal("terms")}>Terms of Service</span> and{" "}
+                  <span className="auth-link" onClick={() => openLegal("privacy")}>Privacy Policy</span>.
+                </p>
 
                 <p className="auth-switch">
                   Already have an account?{" "}
@@ -1854,11 +1887,23 @@ function App() {
                 <span className="footer-link" onClick={() => setScreen("signup")}>Sign Up</span>
               </>
             )}
+            <div className="footer-label">LEGAL</div>
+            <span className="footer-link" onClick={() => openLegal("privacy")}>Privacy Policy</span>
+            <span className="footer-link" onClick={() => openLegal("terms")}>Terms of Service</span>
           </div>
         </div>
 
         <div className="footer-bottom">
           <span>© 2026 Vidora · Learn Visually</span>
+          <span>
+            <span className="footer-link" style={{ display: "inline" }} onClick={() => openLegal("privacy")}>
+              Privacy Policy
+            </span>
+            {" · "}
+            <span className="footer-link" style={{ display: "inline" }} onClick={() => openLegal("terms")}>
+              Terms of Service
+            </span>
+          </span>
           <span>Made with AI for creators and students</span>
         </div>
       </footer>
