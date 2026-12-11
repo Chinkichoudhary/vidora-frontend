@@ -1281,7 +1281,10 @@ function App() {
               <>
                 <h2 className="auth-title">Verify Your Email</h2>
                 <p className="auth-subtitle">
-                  We sent a 6-digit code to <strong>{signupEmail}</strong>. Check your inbox (and spam folder).
+                  We sent a 6-digit code to <strong>{signupEmail}</strong>.
+                </p>
+                <p className="auth-small">
+                  Didn't receive it? Please check your spam or junk folder. It can take a minute to arrive.
                 </p>
 
                 <div className="auth-field">
